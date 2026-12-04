@@ -6,7 +6,7 @@ This report documents the MCreator 2026.3 stable upgrade of the Forge 1.20.4
 generator.
 
 - Target plugin: `generator-forge-1.20.4`
-- Plugin version: `2026.3-1.0.3.23-beta`
+- Plugin version: `2026.3-1.0.4.29-beta`
 - Target MCreator: 2026.3.48716
 - Supported MCreator range: `202600348716` through `202600399999`
 - Minecraft: 1.20.4
@@ -34,6 +34,27 @@ instead of ForgeGradle 6.0.54. Java 25 is the toolchain. Output is Java 17
 bytecode because Forge 49.2.13 runs on Java 17 and bundles Mixin 0.8.5,
 which has no `JAVA_21` compatibility level. The data table's Java 21 output
 target is not usable with this Forge/Mixin combination.
+
+## Repository Access
+
+Generated workspaces keep the standard public repositories first. For plugin
+management this means Gradle Plugin Portal and MinecraftForge; for dependency
+resolution it means the ForgeGradle Mavenizer, `fg.forgeMaven`,
+`fg.minecraftLibsMaven`, and Maven Central.
+
+Fallback repositories are appended after the public entries:
+
+| Region | Repositories |
+| --- | --- |
+| China | Aliyun Gradle Plugin / Public, Tencent Cloud, Huawei Cloud, BMCLAPI |
+| Russia | GitVerse Maven Central mirror |
+
+Gradle queries these mirrors only when the preceding public repository cannot
+serve the artifact. `allowInsecureContinueWhenDisabled` is enabled on the
+repository handler so a public repository disabled by a connection error does
+not abort resolution before the mirrors are tried. This keeps normal builds on
+the standard network while allowing restricted networks to resolve plugins and
+dependencies.
 
 ## MCreator 2026.3 Items
 
@@ -85,6 +106,9 @@ target is not usable with this Forge/Mixin combination.
 - The data table's Java 21 output target cannot be used with Forge 49.2.13:
   its runtime is Java 17 and its bundled Mixin 0.8.5 has no `JAVA_21`
   compatibility level. The generator targets Java 17 bytecode instead.
+- Repository fallbacks cover plugin and dependency resolution. The Gradle
+  wrapper distribution still uses the public `services.gradle.org` URL, and
+  mirror reachability from restricted networks was not verified here.
 - Client rendering, GUI interaction, particles, models, and blockstate visuals
   require a real-machine client smoke test.
 - Hanging-sign custom properties are limited to `CUSTOM:`; this is documented

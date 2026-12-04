@@ -2,6 +2,13 @@
 
 Version format: `{mcreator_version}-MAJOR.MINOR.PATCH.REVISION[-TYPE]`. The patch number is incremented once per dialogue round and the revision is incremented for every changed source file.
 
+## 2026.3-1.0.4.29-beta
+
+### Changes
+- Generated workspaces keep the public Gradle Plugin Portal, MinecraftForge, and Maven Central repositories as the default resolution order.
+- Plugin and dependency resolution now fall back to Aliyun, Tencent Cloud, Huawei Cloud, BMCLAPI, and GitVerse mirrors when public repositories fail or time out.
+- The fallback list covers both the settings plugin-management repositories and the project dependency repositories.
+
 ## 2026.3-1.0.3.23-beta
 
 ### Changes

@@ -1,10 +1,38 @@
 pluginManagement {
     repositories {
+        // Public repositories stay first. The mirrors below are only reached
+        // when the normal plugin resolution fails or times out.
         gradlePluginPortal()
         maven {
             name = 'MinecraftForge'
             url = 'https://maven.minecraftforge.net/'
         }
+        maven {
+            name = 'AliyunGradlePlugin'
+            url = 'https://maven.aliyun.com/repository/gradle-plugin/'
+        }
+        maven {
+            name = 'TencentMavenPublic'
+            url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/'
+        }
+        maven {
+            name = 'HuaweiMaven'
+            url = 'https://repo.huaweicloud.com/repository/maven/'
+        }
+        maven {
+            name = 'BMCLAPI'
+            url = 'https://bmclapi2.bangbang93.com/maven/'
+        }
+        maven {
+            name = 'GitVerseCentral'
+            url = 'https://mvn-mirror.gitverse.ru/'
+        }
+    }
+
+    // A public repository disabled by a connection error must not abort
+    // resolution before the mirrors are tried.
+    repositories.each { repository ->
+        repository.allowInsecureContinueWhenDisabled.set(true)
     }
 }
 

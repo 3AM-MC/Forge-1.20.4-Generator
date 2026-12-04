@@ -1,4 +1,5 @@
 plugins {
+    id 'java'
     id 'eclipse'
     id 'net.minecraftforge.gradle' version '7.0.40'
     id 'net.minecraftforge.renamer' version '1.1.2'
@@ -46,10 +47,43 @@ minecraft {
 }
 
 repositories {
+    // Public repositories stay first. The mirrors below are only reached
+    // when the normal dependency resolution fails or times out.
     minecraft.mavenizer(it)
     maven fg.forgeMaven
     maven fg.minecraftLibsMaven
     mavenCentral()
+
+    // Mirrors for restricted networks in China.
+    maven {
+        name = 'AliyunPublic'
+        url = 'https://maven.aliyun.com/repository/public/'
+    }
+    maven {
+        name = 'TencentMavenPublic'
+        url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/'
+    }
+    maven {
+        name = 'HuaweiMaven'
+        url = 'https://repo.huaweicloud.com/repository/maven/'
+    }
+    maven {
+        name = 'BMCLAPI'
+        url = 'https://bmclapi2.bangbang93.com/maven/'
+    }
+
+    // Maven Central mirror for restricted networks in Russia.
+    maven {
+        name = 'GitVerseCentral'
+        url = 'https://mvn-mirror.gitverse.ru/'
+    }
+
+}
+
+// A public repository disabled by a connection error must not abort
+// resolution before the mirrors are tried.
+repositories.each { repository ->
+    repository.allowInsecureContinueWhenDisabled.set(true)
 }
 
 dependencies {

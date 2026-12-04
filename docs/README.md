@@ -9,7 +9,7 @@ generates Forge mod projects from MCreator 2026.3.
 
 | Component | Version |
 | --- | --- |
-| Plugin version | `2026.3-1.0.3.23-beta` |
+| Plugin version | `2026.3-1.0.4.29-beta` |
 | MCreator | 2026.3.48716 |
 | Supported MCreator range | [202600348716, 202600399999] |
 | Minecraft | 1.20.4 |
@@ -53,12 +53,30 @@ The generated mod jar is written to `build/libs/modid-1.0.jar` by the Forge
 renamer, matching the generator's `export_file` declaration and the Forge
 1.20.4 SRG runtime. The development jar is `build/libs/modid-1.0-dev.jar`.
 
+## Repository Fallbacks
+
+Plugin and dependency resolution keep the standard public repositories first:
+Gradle Plugin Portal, MinecraftForge, and Maven Central. Generated workspaces
+then fall back to mirrors for restricted networks:
+
+- China: Aliyun, Tencent Cloud, Huawei Cloud, and BMCLAPI.
+- Russia: the GitVerse Maven Central mirror.
+
+A mirror is only queried after the public repositories fail or time out. The
+build enables Gradle's `allowInsecureContinueWhenDisabled` on each repository,
+so a connection failure disables that public repository instead of aborting
+resolution. The same order is used for `settings.gradle` plugin management and
+`build.gradle` dependency resolution. The Gradle distribution itself still
+uses the public `services.gradle.org` URL from the wrapper.
+
 ## Building the Plugin
 
 Requirements:
 
 - JDK 25 for the plugin project.
 - Network access for the first Gradle run, or a local Gradle dependency cache.
+  Public repositories are tried first; the fallback mirrors above cover
+  restricted networks.
 
 ```text
 cd {workspace_root}/plugin-branch-2026.3
