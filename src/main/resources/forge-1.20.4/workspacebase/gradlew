@@ -88,6 +88,15 @@ APP_BASE_NAME=${0##*/}
 # Discard cd standard output in case $CDPATH is set (https://github.com/gradle/gradle/issues/25036)
 APP_HOME=$( cd -P "${APP_HOME:-./}" > /dev/null && printf '%s\n' "$PWD" ) || exit
 
+# Keep this workspace's Gradle caches inside the workspace by default.
+# WORKSPACE_ROOT wins when the launcher points at a shared root; an explicit
+# GRADLE_USER_HOME always wins over both.
+if [ -z "${GRADLE_USER_HOME:-}" ]; then
+    GRADLE_USER_HOME="${WORKSPACE_ROOT:-$APP_HOME}/caches/gradle"
+    mkdir -p "$GRADLE_USER_HOME" 2>/dev/null || true
+    export GRADLE_USER_HOME
+fi
+
 # Use the maximum available, or set MAX_FD != -1 to use that value.
 MAX_FD=maximum
 

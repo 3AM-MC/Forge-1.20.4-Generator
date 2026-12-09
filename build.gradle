@@ -5,7 +5,7 @@ plugins {
 group = "net.mcreator.generator.forge"
 
 // plugin.json is the single source of truth for the release version.
-def pluginMetadata = new groovy.json.JsonSlurper().parse(file("src/main/resources/plugin.json"))
+def pluginMetadata = new groovy.json.JsonSlurper().parse(file("plugin.json"))
 version = pluginMetadata.info.version
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
@@ -17,4 +17,8 @@ tasks.withType(JavaCompile).configureEach {
 tasks.jar {
     archiveFileName.set("generator-forge-1.20.4.zip")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    // MCreator reads plugin.json from the archive root; the generator resources
+    // stay in src/main/resources so the plugin still looks like a normal resource package.
+    from("plugin.json")
+    from("LICENSE")
 }

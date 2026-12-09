@@ -35,6 +35,15 @@ set APP_HOME=%DIRNAME%
 @rem Resolve any "." and ".." in APP_HOME to make it shorter.
 for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
 
+@rem Keep this workspace's Gradle caches inside the workspace by default.
+@rem WORKSPACE_ROOT wins when the launcher points at a shared root; an explicit
+@rem GRADLE_USER_HOME always wins over both.
+if not "%GRADLE_USER_HOME%"=="" goto gradleUserHomeReady
+set "GRADLE_USER_HOME=%APP_HOME%\caches\gradle"
+if not "%WORKSPACE_ROOT%"=="" set "GRADLE_USER_HOME=%WORKSPACE_ROOT%\caches\gradle"
+if not exist "%GRADLE_USER_HOME%" mkdir "%GRADLE_USER_HOME%" 2>nul
+:gradleUserHomeReady
+
 @rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
 set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
 

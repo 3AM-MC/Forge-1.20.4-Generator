@@ -9,15 +9,15 @@ generates Forge mod projects from MCreator 2026.3.
 
 | Component | Version |
 | --- | --- |
-| Plugin version | `2026.3-1.0.4.29-beta` |
-| MCreator | 2026.3.48716 |
-| Supported MCreator range | [202600348716, 202600399999] |
+| Plugin version | `2026.3-1.0.5.47-beta` |
+| MCreator | 2026.3.49611 |
+| Supported MCreator range | `2026003` (all 2026.0.3 builds) |
 | Minecraft | 1.20.4 |
 | Forge | 49.2.13 |
-| ForgeGradle | 7.0.40 |
-| Generated workspace Gradle | 9.9.2 |
+| ForgeGradle | 7.0.41 |
+| Generated workspace Gradle | 9.9.3 |
 | Generated workspace Java | 25 toolchain, 17 output |
-| Plugin project Gradle | 9.9.2 |
+| Plugin project Gradle | 9.9.3 |
 | Plugin project Java | 25 |
 
 ## Installation
@@ -34,7 +34,7 @@ second generator.
 
 ## Generated Workspace
 
-The generated workspace uses ForgeGradle 7.0.40, Gradle 9.9.2, a Java 25
+The generated workspace uses ForgeGradle 7.0.41, Gradle 9.9.3, a Java 25
 toolchain with Java 17 output, the official 1.20.4 mappings, and Forge
 49.2.13. It includes:
 
@@ -53,21 +53,41 @@ The generated mod jar is written to `build/libs/modid-1.0.jar` by the Forge
 renamer, matching the generator's `export_file` declaration and the Forge
 1.20.4 SRG runtime. The development jar is `build/libs/modid-1.0-dev.jar`.
 
-## Repository Fallbacks
+## Repository Selection
 
-Plugin and dependency resolution keep the standard public repositories first:
-Gradle Plugin Portal, MinecraftForge, and Maven Central. Generated workspaces
-then fall back to mirrors for restricted networks:
+Generated workspaces pick a repository profile before they declare any
+repository. The profile is resolved from, in order:
 
-- China: Aliyun, Tencent Cloud, Huawei Cloud, and BMCLAPI.
-- Russia: the GitVerse Maven Central mirror.
+1. `-PmcreatorMavenMirror` or `-PnetworkProfile`
+2. `MCREATOR_MAVEN_MIRROR` or `MCREATOR_NETWORK_PROFILE`
+3. `auto`
 
-A mirror is only queried after the public repositories fail or time out. The
-build enables Gradle's `allowInsecureContinueWhenDisabled` on each repository,
-so a connection failure disables that public repository instead of aborting
-resolution. The same order is used for `settings.gradle` plugin management and
-`build.gradle` dependency resolution. The Gradle distribution itself still
-uses the public `services.gradle.org` URL from the wrapper.
+| Profile | Aliases | Behaviour |
+| --- | --- | --- |
+| `auto` | `mirrors` | Probe the public endpoints, probe the regional candidates, cache the result |
+| `official` | `public` | Public repositories only |
+| `cn` | `china` | China mirrors first, public fallbacks after |
+| `ru` | `russia` | GitVerse and Google Central first, public fallbacks after |
+
+An unknown value aborts the build with the list of accepted values, so a typo
+never silently changes the network policy. Probed results are cached for 30
+minutes in
+`<gradle-user-home>/caches/generator-forge-1.20.4/network-profile.properties`,
+and forced profiles never write the cache.
+
+The public repositories stay first for their profile: Gradle Plugin Portal,
+MinecraftForge, and Maven Central. Mirrors are:
+
+- China: Aliyun, Tencent Cloud, Huawei Cloud, and BMCLAPI (Minecraft artifacts
+  only).
+- Russia: GitVerse and Google Central.
+
+The build enables Gradle's `allowInsecureContinueWhenDisabled` on each
+repository, so a connection failure disables that public repository instead of
+aborting resolution before the mirrors are tried. The same order is used for
+`settings.gradle` plugin management and `build.gradle` dependency resolution.
+The Gradle distribution itself still uses the public `services.gradle.org` URL
+from the wrapper, with a pinned SHA-256 digest.
 
 ## Building the Plugin
 
@@ -83,14 +103,23 @@ cd {workspace_root}/plugin-branch-2026.3
 ./gradlew jar
 ```
 
-The plugin archive is written to `build/libs/generator-forge-1.20.4.zip`.
+The plugin archive is written to `build/libs/generator-forge-1.20.4.zip`. The
+release version comes from the root `plugin.json`, which is also packaged into
+the archive root where MCreator expects it.
 
 ## Validation
 
-The plugin packaging build is verified with Gradle 9.9.2 and JDK 25. The
-generated-workspace pipeline uses ForgeGradle 7 and the Forge renamer; its
-full build and dedicated-server startup are scheduled for real-machine
-validation on a normal Windows file system.
+The plugin packaging build is verified with Gradle 9.9.3 and JDK 25, and the
+ForgeGradle 7.0.41 plugin resolves and configures under Gradle 9.9.3. The
+generated-workspace repository profiles were exercised with the real
+`forge-1.20.4/workspacebase/settings.gradle`: forced `official`, `cn`, and `ru`
+(alias and environment overrides included), the invalid-value failure, a first
+`auto` run that probes and caches, and a second run that hits the cache.
+
+The full workspace build and dedicated-server startup are scheduled for
+real-machine validation on a normal Windows file system. ForgeGradle 7's
+mavenizer also needs a Java 17 installation it can discover; without one it
+downloads a JDK from Microsoft's CDN.
 
 The integration suite covers workspace setup, all 41 mod element types,
 procedures, JSON triggers, pack maker tools, base regeneration, data-pack JSON
@@ -99,7 +128,7 @@ startup.
 
 Some checks are intentionally limited to headless server validation. Client
 rendering, GUI interaction, and visual model/blockstate behavior require a
-real-machine client check. See `MIGRATION-REPORT.md` for the complete
+real-machine client check. See `dsh_docs/MIGRATION-REPORT.md` for the complete
 validation record and limitations.
 
 ## Known Limitations
@@ -117,8 +146,9 @@ validation record and limitations.
 ## Reports and License
 
 - `CHANGELOG.md` -- release notes.
-- `MIGRATION-REPORT.md` -- baseline/target mapping, destructive changes,
-  status table, test evidence, and known limitations.
+- `plugin.json` -- plugin metadata and the release version.
+- `dsh_docs/MIGRATION-REPORT.md` -- baseline/target mapping, destructive
+  changes, status table, test evidence, and known limitations.
 - `LICENSE` -- CC BY-NC 4.0 for the original generator adaptation, with
   third-party notices.
 

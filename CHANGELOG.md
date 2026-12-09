@@ -1,6 +1,19 @@
 # Changelog
 
-Version format: `{mcreator_version}-MAJOR.MINOR.PATCH.REVISION[-TYPE]`. The patch number is incremented once per dialogue round and the revision is incremented for every changed source file.
+## 2026.3-1.0.5.47-beta
+
+### New Content
+- MCreator 2026.3.49611 support. The plugin now declares `supportedversions: [2026003]`, so every 2026.0.3 build loads it.
+- A shared network-profile resolver for generated workspaces, documented in `src/main/docs/auto-source-switching.md`.
+
+### Changes
+- Generated workspaces use ForgeGradle 7.0.41 and Gradle 9.9.3; the plugin project builds with Gradle 9.9.3 as well.
+- The workspace selects `auto`, `official`, `cn`, or `ru` repositories before declaring them, and refuses unknown profile values instead of silently falling back.
+- Probed profiles are cached for 30 minutes in `<gradle-user-home>/caches/generator-forge-1.20.4/network-profile.properties`.
+- Workspace `gradlew` and `gradlew.bat` export `GRADLE_USER_HOME` to `<workspace>/caches/gradle` when the host does not define it.
+- `plugin.json` moved to the plugin root; the jar task packages it from there.
+- The Gradle 9.9.3 distribution digest is pinned in the plugin build and in both workspace wrappers.
+- Root documentation stays in `docs/`; the migration record moved to `dsh_docs/MIGRATION-REPORT.md`.
 
 ## 2026.3-1.0.4.29-beta
 

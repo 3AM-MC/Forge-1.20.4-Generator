@@ -1,38 +1,249 @@
 pluginManagement {
-    repositories {
-        // Public repositories stay first. The mirrors below are only reached
-        // when the normal plugin resolution fails or times out.
-        gradlePluginPortal()
-        maven {
-            name = 'MinecraftForge'
-            url = 'https://maven.minecraftforge.net/'
-        }
-        maven {
-            name = 'AliyunGradlePlugin'
-            url = 'https://maven.aliyun.com/repository/gradle-plugin/'
-        }
-        maven {
-            name = 'TencentMavenPublic'
-            url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/'
-        }
-        maven {
-            name = 'HuaweiMaven'
-            url = 'https://repo.huaweicloud.com/repository/maven/'
-        }
-        maven {
-            name = 'BMCLAPI'
-            url = 'https://bmclapi2.bangbang93.com/maven/'
-        }
-        maven {
-            name = 'GitVerseCentral'
-            url = 'https://mvn-mirror.gitverse.ru/'
+    // ---------------------------------------------------------------------
+    // Network profile. One decision, shared by the plugin layer (here) and
+    // the dependency layer (build.gradle reads gradle.ext.networkProfile).
+    // Priority:
+    //   -PmcreatorMavenMirror > -PnetworkProfile >
+    //   MCREATOR_MAVEN_MIRROR  > MCREATOR_NETWORK_PROFILE > auto
+    // ---------------------------------------------------------------------
+    def networkAliases = [
+            'auto'    : 'auto',
+            'official': 'official',
+            'public'  : 'official',
+            'cn'      : 'cn',
+            'china'   : 'cn',
+            'ru'      : 'ru',
+            'russia'  : 'ru',
+            'mirrors' : 'auto'
+    ]
+    def networkValid = 'auto, official, cn, ru (aliases: public, china, russia, mirrors)'
+    // Auto decisions are cached for 30 minutes; delete the cache file to probe again.
+    def networkCacheTtl = 30L * 60L * 1000L
+    def networkProbeTimeout = 2000
+    def officialEndpoints = [
+            'https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml',
+            'https://maven.minecraftforge.net/net/minecraftforge/gradle/ForgeGradle/maven-metadata.xml',
+            'https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/maven-metadata.xml',
+            'https://plugins.gradle.org/m2/org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/maven-metadata.xml'
+    ]
+    def regionalEndpoints = [
+            'cn': [
+                    'https://maven.aliyun.com/repository/public/org/slf4j/slf4j-api/maven-metadata.xml',
+                    'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/org/slf4j/slf4j-api/maven-metadata.xml',
+                    'https://repo.huaweicloud.com/repository/maven/org/slf4j/slf4j-api/maven-metadata.xml',
+                    'https://bmclapi2.bangbang93.com/maven/net/minecraftforge/forge/maven-metadata.xml'
+            ],
+            'ru': [
+                    'https://mvn-mirror.gitverse.ru/org/slf4j/slf4j-api/maven-metadata.xml',
+                    'https://maven-central.storage-download.googleapis.com/maven2/org/slf4j/slf4j-api/maven-metadata.xml'
+            ]
+    ]
+
+    // Latency of a real metadata fetch, or -1 when the endpoint is unusable.
+    // A reachable host returning a portal page must not count as available.
+    def probeEndpoint = { String url ->
+        def connection = null
+        def stream = null
+        try {
+            long started = System.nanoTime()
+            connection = (java.net.HttpURLConnection) new java.net.URL(url).openConnection()
+            connection.connectTimeout = networkProbeTimeout
+            connection.readTimeout = networkProbeTimeout
+            connection.instanceFollowRedirects = true
+            connection.requestMethod = 'GET'
+            connection.setRequestProperty('Accept-Encoding', 'identity')
+            connection.setRequestProperty('Range', 'bytes=0-255')
+            int status = connection.responseCode
+            if (status < 200 || status >= 400) {
+                return -1L
+            }
+            stream = connection.inputStream
+            byte[] buffer = new byte[256]
+            int read = stream.read(buffer)
+            if (read <= 0) {
+                return -1L
+            }
+            String prefix = new String(buffer, 0, read, 'UTF-8').trim().toLowerCase(java.util.Locale.ROOT)
+            if (prefix.startsWith('<!doctype html') || prefix.startsWith('<html')) {
+                return -1L
+            }
+            return (System.nanoTime() - started) / 1000000L
+        } catch (Throwable ignored) {
+            return -1L
+        } finally {
+            try { if (stream != null) stream.close() } catch (Throwable ignored) { }
+            try { if (connection != null) connection.disconnect() } catch (Throwable ignored) { }
         }
     }
 
-    // A public repository disabled by a connection error must not abort
-    // resolution before the mirrors are tried.
+    def gradleProperty = { String name ->
+        try {
+            def value = providers.gradleProperty(name).getOrNull()
+            return (value == null || value.trim().isEmpty()) ? null : value.trim()
+        } catch (Throwable ignored) {
+            return null
+        }
+    }
+    def environmentValue = { String name ->
+        def value = System.getenv(name)
+        return (value == null || value.trim().isEmpty()) ? null : value.trim()
+    }
+
+    def requested = gradleProperty('mcreatorMavenMirror')
+    if (requested == null) {
+        requested = gradleProperty('networkProfile')
+    }
+    if (requested == null) {
+        requested = environmentValue('MCREATOR_MAVEN_MIRROR')
+    }
+    if (requested == null) {
+        requested = environmentValue('MCREATOR_NETWORK_PROFILE')
+    }
+    def requestedProfile = null
+    if (requested != null) {
+        def key = requested.trim().toLowerCase(java.util.Locale.ROOT)
+        if (!networkAliases.containsKey(key)) {
+            throw new GradleException('Unknown network profile "' + requested + '". Valid values: ' + networkValid + '.')
+        }
+        requestedProfile = networkAliases.get(key)
+    }
+
+    def gradleUserHome = System.getenv('GRADLE_USER_HOME')
+    if (gradleUserHome == null || gradleUserHome.trim().isEmpty()) {
+        gradleUserHome = System.getProperty('user.home') + java.io.File.separator + '.gradle'
+    }
+    def networkCacheFile = new java.io.File(gradleUserHome,
+            'caches' + java.io.File.separator + 'generator-forge-1.20.4' + java.io.File.separator + 'network-profile.properties')
+
+    def readCachedProfile = {
+        if (!networkCacheFile.isFile()) {
+            return null
+        }
+        def input = null
+        try {
+            input = new java.io.FileInputStream(networkCacheFile)
+            def properties = new java.util.Properties()
+            properties.load(input)
+            def cachedProfile = properties.getProperty('profile')
+            def cachedTimestamp = properties.getProperty('timestamp')
+            if (cachedProfile == null || cachedTimestamp == null) {
+                return null
+            }
+            def key = cachedProfile.trim().toLowerCase(java.util.Locale.ROOT)
+            if (!networkAliases.containsKey(key)) {
+                return null
+            }
+            def resolved = networkAliases.get(key)
+            if (resolved == 'auto') {
+                return null
+            }
+            long age = System.currentTimeMillis() - Long.parseLong(cachedTimestamp.trim())
+            return (age < 0L || age > networkCacheTtl) ? null : resolved
+        } catch (Throwable ignored) {
+            return null
+        } finally {
+            try { if (input != null) input.close() } catch (Throwable ignored) { }
+        }
+    }
+    def writeCachedProfile = { String profile ->
+        def output = null
+        try {
+            networkCacheFile.getParentFile().mkdirs()
+            output = new java.io.FileOutputStream(networkCacheFile)
+            output.write(('profile=' + profile + '\n' + 'timestamp=' + System.currentTimeMillis() + '\n').getBytes('UTF-8'))
+        } catch (Throwable ignored) {
+        } finally {
+            try { if (output != null) output.close() } catch (Throwable ignored) { }
+        }
+    }
+
+    def officialReachable = {
+        for (endpoint in officialEndpoints) {
+            if (probeEndpoint(endpoint) < 0L) {
+                return false
+            }
+        }
+        return true
+    }
+    def localeRegion = {
+        return java.util.Locale.getDefault().getLanguage().toLowerCase(java.util.Locale.ROOT) == 'ru' ? 'ru' : 'cn'
+    }
+    def fastestRegion = {
+        def bestRegion = null
+        long bestMillis = Long.MAX_VALUE
+        regionalEndpoints.each { region, endpoints ->
+            endpoints.each { endpoint ->
+                long millis = probeEndpoint(endpoint)
+                if (millis < 0L) {
+                    return
+                }
+                boolean better = millis < bestMillis
+                boolean tieBreak = millis == bestMillis && region == localeRegion()
+                if (better || tieBreak) {
+                    bestMillis = millis
+                    bestRegion = region
+                }
+            }
+        }
+        return bestRegion
+    }
+
+    def selectedProfile
+    def selectedSource
+    if (requestedProfile != null && requestedProfile != 'auto') {
+        selectedProfile = requestedProfile
+        selectedSource = 'forced'
+    } else {
+        def cached = readCachedProfile()
+        if (cached != null) {
+            selectedProfile = cached
+            selectedSource = 'cached'
+        } else {
+            if (officialReachable()) {
+                selectedProfile = 'official'
+                selectedSource = 'probed'
+            } else {
+                def regional = fastestRegion()
+                if (regional != null) {
+                    selectedProfile = regional
+                    selectedSource = 'probed'
+                } else {
+                    selectedProfile = 'official'
+                    selectedSource = 'fallback'
+                }
+            }
+            writeCachedProfile(selectedProfile)
+        }
+    }
+
+    settings.ext.networkProfile = selectedProfile
+    settings.ext.networkProfileSource = selectedSource
+    gradle.ext.networkProfile = selectedProfile
+    gradle.ext.networkProfileSource = selectedSource
+    println('[network] profile=' + selectedProfile + ' (' + selectedSource + ')')
+
+    // Plugin layer: build plugins and plugin markers. Only the profile picks
+    // the order; official sources stay last as the fallback.
+    repositories {
+        mavenLocal()
+        if (selectedProfile == 'cn') {
+            maven { name = 'AliyunGradlePlugin'; url = 'https://maven.aliyun.com/repository/gradle-plugin' }
+            maven { name = 'AliyunPublic'; url = 'https://maven.aliyun.com/repository/public' }
+            maven { name = 'TencentPublic'; url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }
+            maven { name = 'HuaweiPublic'; url = 'https://repo.huaweicloud.com/repository/maven/' }
+        }
+        if (selectedProfile == 'ru') {
+            maven { name = 'GitVerseCentral'; url = 'https://mvn-mirror.gitverse.ru' }
+            maven { name = 'GoogleCentral'; url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        }
+        gradlePluginPortal()
+        maven { name = 'MinecraftForge'; url = 'https://maven.minecraftforge.net/' }
+    }
     repositories.each { repository ->
-        repository.allowInsecureContinueWhenDisabled.set(true)
+        try {
+            repository.allowInsecureContinueWhenDisabled.set(true)
+        } catch (Throwable ignored) {
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 plugins {
     id 'java'
     id 'eclipse'
-    id 'net.minecraftforge.gradle' version '7.0.40'
+    id 'net.minecraftforge.gradle' version '7.0.41'
     id 'net.minecraftforge.renamer' version '1.1.2'
 }
 
@@ -11,9 +11,11 @@ base.archivesName = 'modid'
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
+// Forge 49.2.13 runs on Java 17 and bundles Mixin 0.8.5, which has no Java 21
+// compatibility level, so the produced mod targets Java 17 bytecode even though
+// the workspace itself compiles with the Java 25 toolchain.
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    // Forge 1.20.4 runs on Java 17 and bundles Mixin 0.8.5.
     options.release = 17
 }
 
@@ -27,7 +29,6 @@ minecraft {
                 jvmArgs(mcreatorJvmOptions.split("\\s+").findAll { it.trim() })
             }
         }
-
         register('server') {
         }
 
@@ -46,42 +47,52 @@ minecraft {
     }
 }
 
+// Network profile decided once by settings.gradle (see the [network] log line).
+// ForgeGradle 7 injects the official repositories through minecraft.mavenizer,
+// so the regional mirrors must be registered before that call, and the official
+// sources stay last as the diagnostic fallback.
+def networkProfile = gradle.ext.has('networkProfile') ? gradle.ext.networkProfile.toString() : 'official'
+def networkProfileSource = gradle.ext.has('networkProfileSource') ? gradle.ext.networkProfileSource.toString() : 'forced'
+def probedRegional = networkProfileSource == 'probed'
+
 repositories {
-    // Public repositories stay first. The mirrors below are only reached
-    // when the normal dependency resolution fails or times out.
+    if (networkProfile == 'cn') {
+        if (probedRegional) {
+            maven {
+                name = 'BMCLAPI'
+                url = 'https://bmclapi2.bangbang93.com/maven'
+                content {
+                    includeGroupByRegex 'net\\.minecraftforge.*'
+                    includeGroupByRegex 'net\\.minecraft.*'
+                }
+            }
+        }
+        maven { name = 'AliyunPublic'; url = 'https://maven.aliyun.com/repository/public' }
+        maven { name = 'TencentPublic'; url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }
+        maven { name = 'HuaweiPublic'; url = 'https://repo.huaweicloud.com/repository/maven/' }
+        if (!probedRegional) {
+            maven {
+                name = 'BMCLAPI'
+                url = 'https://bmclapi2.bangbang93.com/maven'
+                content {
+                    includeGroupByRegex 'net\\.minecraftforge.*'
+                    includeGroupByRegex 'net\\.minecraft.*'
+                }
+            }
+        }
+    } else if (networkProfile == 'ru') {
+        maven { name = 'GitVerseCentral'; url = 'https://mvn-mirror.gitverse.ru' }
+        maven { name = 'GoogleCentral'; url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+    }
+
     minecraft.mavenizer(it)
     maven fg.forgeMaven
     maven fg.minecraftLibsMaven
+
+    maven { name = 'MinecraftForge'; url = 'https://maven.minecraftforge.net/' }
     mavenCentral()
-
-    // Mirrors for restricted networks in China.
-    maven {
-        name = 'AliyunPublic'
-        url = 'https://maven.aliyun.com/repository/public/'
-    }
-    maven {
-        name = 'TencentMavenPublic'
-        url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/'
-    }
-    maven {
-        name = 'HuaweiMaven'
-        url = 'https://repo.huaweicloud.com/repository/maven/'
-    }
-    maven {
-        name = 'BMCLAPI'
-        url = 'https://bmclapi2.bangbang93.com/maven/'
-    }
-
-    // Maven Central mirror for restricted networks in Russia.
-    maven {
-        name = 'GitVerseCentral'
-        url = 'https://mvn-mirror.gitverse.ru/'
-    }
-
 }
 
-// A public repository disabled by a connection error must not abort
-// resolution before the mirrors are tried.
 repositories.each { repository ->
     repository.allowInsecureContinueWhenDisabled.set(true)
 }
@@ -95,16 +106,18 @@ configurations {
     annotationProcessor.extendsFrom compileClasspath
 }
 
-renamer.mappings.from minecraft.dependency.toSrgFile
+renamer {
+    mappings.from minecraft.dependency.toSrgFile
 
-renamer.enableMixinRefmaps {
-    config "${modid}.mixins.json"
-    refMap = "${modid}.refmap.json"
-}
+    enableMixinRefmaps {
+        config "${modid}.mixins.json"
+        refMap = "${modid}.refmap.json"
+    }
 
-renamer.classes(tasks.named('jar', Jar)) {
-    archiveClassifier = ''
-    mappings renamer.mixin.generatedMappings
+    classes(tasks.named('jar', Jar)) {
+        archiveClassifier = ''
+        mappings renamer.mixin.generatedMappings
+    }
 }
 
 tasks.named('build') {
@@ -112,7 +125,6 @@ tasks.named('build') {
 }
 
 jar {
-    // Keep the development jar separate from the reobfuscated export jar.
     archiveClassifier = 'dev'
     manifest {
         attributes 'MixinConfigs': '${modid}.mixins.json'
