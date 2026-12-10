@@ -9,7 +9,7 @@ generates Forge mod projects from MCreator 2026.3.
 
 | Component | Version |
 | --- | --- |
-| Plugin version | `2026.3-1.0.5.47-beta` |
+| Plugin version | `2026.3-1.0.6.1203-beta` |
 | MCreator | 2026.3.49611 |
 | Supported MCreator range | `2026003` (all 2026.0.3 builds) |
 | Minecraft | 1.20.4 |
@@ -128,7 +128,7 @@ startup.
 
 Some checks are intentionally limited to headless server validation. Client
 rendering, GUI interaction, and visual model/blockstate behavior require a
-real-machine client check. See `dsh_docs/MIGRATION-REPORT.md` for the complete
+real-machine client check. See `{workspace_root}/dsh_docs/MIGRATION-REPORT.md` for the complete
 validation record and limitations.
 
 ## Known Limitations
@@ -147,7 +147,7 @@ validation record and limitations.
 
 - `CHANGELOG.md` -- release notes.
 - `plugin.json` -- plugin metadata and the release version.
-- `dsh_docs/MIGRATION-REPORT.md` -- baseline/target mapping, destructive
+- `{workspace_root}/dsh_docs/MIGRATION-REPORT.md` -- baseline/target mapping, destructive
   changes, status table, test evidence, and known limitations.
 - `LICENSE` -- CC BY-NC 4.0 for the original generator adaptation, with
   third-party notices.

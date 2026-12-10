@@ -5,10 +5,10 @@
   ],
   "info": {
     "name": "Minecraft Forge 1.20.4 Generator",
-    "version": "2026.3-1.0.5.47-beta",
+    "version": "2026.3-1.0.6.1203-beta",
     "description": "Forge generator for Minecraft 1.20.4",
-    "author": "LitQA",
-    "credits": "Thanks Moegirl Deepseek for assistance. Based on the official Fabric-Generator-MCreator project.",
+    "author": "LitQA, LinLing",
+    "credits": "Special thanks to Lin Ling for her sweet help on this project. Based on the official MCreator project.",
     "license": "CC BY-NC 4.0"
   }
 }
